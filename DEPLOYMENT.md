@@ -4,7 +4,7 @@ kind: library                       # npm package @pantheon-systems/pantheon-sec
 service: null                       # doesn't apply
 
 trigger: tag                        # pushing any tag runs .github/workflows/release.yml, which publishes to npm
-merged_implies_deployed: false      # a merge publishes nothing; main is 10 commits past 0.0.2 (2026-11-10), none of them shipped code
+merged_implies_deployed: false      # verified 2026-12-10 (rehearsal #13): the merge created no tag and no Release run; npm latest stayed 0.0.2. main is 12 commits past 0.0.2, none of them shipped code
 other_paths_to_prod:
   - "anyone with npm publish rights on the package can publish from a laptop (npm publish)"
 
@@ -27,10 +27,12 @@ repo_properties:
   owner: developer-experience
   repo_type: library
 
-gating_checks:                      # `gh api repos/pantheon-systems/pantheon-secrets-js/rules/branches/main`, 2026-11-10
+gating_checks:                      # `gh api repos/pantheon-systems/pantheon-secrets-js/rules/branches/main`, 2026-12-10
   required: ["Wiz IaC Scanner", "Wiz Vulnerability Scanner", "Wiz Data Scanner", "Codacy Static Code Analysis"]   # org TL4: Wiz; repo ruleset 'Codacy': Codacy
-  approvals: {required: 1, code_owner: true, last_push_approval: false, strict_up_to_date: false, merge_queue: true}
-  run_but_not_required: ["CI / test (lint, jest, build)"]   # on: push branches '*' and pull_request; '*' doesn't match the merge queue's gh-readonly-queue/... branches [inferred], so it doesn't run there
+  approvals: {required: 1, code_owner: true, last_push_approval: false, strict_up_to_date: true, merge_queue: true}   # strict comes from the Codacy ruleset; the squash merge queue (ALLGREEN, 60 min check timeout) satisfies it
+  other_rules: ["code_scanning: CodeQL, blocks on errors and critical security alerts (runs on the PR, not in the queue)", "required_signatures", "required_linear_history", "non_fast_forward"]
+  queue_minutes: 1.2                # observed: #13 enqueued 17:20:53Z, Wiz + Codacy ran on the queue commit, merged 17:22:07Z (2026-12-10)
+  run_but_not_required: ["CI / test (lint, jest, build)"]   # verified 2026-12-10: CI (push branches '*') doesn't match gh-readonly-queue/... and didn't run in the queue; CI ran on main after the merge
   conditional: []
 
 environments: []
@@ -97,7 +99,7 @@ automation_blockers:
   - blocker: "rollback needs npm credentials no agent has"
     clears_when: "documented owner with npm rights, or automation for dist-tag moves"
 
-verified:
+verified:                           # stays null until a release is observed; the merge path alone was rehearsed with #13 on 2026-12-10 (see the PR comment)
   at: null
   by: null
   change: null
@@ -110,13 +112,13 @@ This repo is a small **TypeScript library** published to npm as `@pantheon-syste
 
 ## How a change reaches production
 
-1. **PR → merge.** TL4 org ruleset: 1 approval from a code owner (`@pantheon-systems/developer-experience`). Required checks: Wiz, plus `Codacy Static Code Analysis` from the repo ruleset. Squash merge queue. The `CI` workflow (lint, jest, build) runs on PRs but isn't required.
+1. **PR → merge.** TL4 org ruleset: 1 approval from a code owner (`@pantheon-systems/developer-experience`), signed commits, linear history. Required checks: Wiz, plus `Codacy Static Code Analysis` from the repo ruleset; CodeQL blocks on critical alerts. Squash merge queue: about a minute from enqueue to merge (observed 2026-12-10). The `CI` workflow (lint, jest, build) runs on PRs and on `main` after the merge, but not in the queue, and isn't required.
 2. **Bump the version.** `npm publish` uses the `version` in `package.json`, not the tag name. Bump it in a PR (e.g. `npm version patch --no-git-tag-version`) and merge.
 3. **Tag.** Create a GitHub release on `main` with a tag equal to the new version (existing tags have no `v`: `0.0.1`, `0.0.2`).
 4. **Publish.** The tag push runs workflow `Release`: `npm ci`, `npm run build`, `npm publish --access public` with the `NPM_TOKEN` secret. It doesn't run tests. TODO(verify-on-deploy): no run of this workflow is in the Actions history, so its duration and whether the secret is available are unobserved.
 5. **Consumers** get it on their next install or update. No repo in the org depends on it; npm counted 59 downloads in the month to 2026-11-09.
 
-State on 2026-11-10: npm `latest` is `0.0.2` (2025-08-05). `main` has 10 later commits: dev-dependency VUL bumps (the package has no runtime dependencies), workflow hardening, and file syncs. None changes the published code, so nothing is waiting to ship.
+State on 2026-12-10: npm `latest` is `0.0.2` (2025-08-05). `main` has 12 later commits: dev-dependency VUL bumps (the package has no runtime dependencies), workflow hardening, and file syncs. None changes the published code, so nothing is waiting to ship.
 
 ## How to confirm it deployed
 
