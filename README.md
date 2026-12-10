@@ -74,36 +74,13 @@ npm test       # Run test suite
 - `dist/cjs/` - CommonJS build output (ES2020)
 - TypeScript definitions included for both formats
 
+## Releasing
+
+Releases are cut by pushing a tag that matches `package.json`'s version; see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Rollback
 
-This package is published to npm as `@pantheon-systems/pantheon-secrets`. npm versions are permanent, so a rollback means pointing `latest` back at a good version rather than removing the bad one.
-
-**When:** a published version breaks consumers.
-
-**Before releasing**, record the current good version so you know where to roll back to:
-
-```sh
-npm view @pantheon-systems/pantheon-secrets dist-tags.latest
-```
-
-**To roll back** (about 5 minutes; needs an npm account with publish rights on the package):
-
-```sh
-npm dist-tag add @pantheon-systems/pantheon-secrets@<last-good> latest
-npm deprecate @pantheon-systems/pantheon-secrets@<bad> "<reason>; use <last-good>"
-```
-
-New installs get the good version immediately. Installs that already resolved the bad version (for example through a lock file) keep it until they update.
-
-**Then fix forward:** revert the change on `main`, bump the version in `package.json`, and tag a new release. A published version number can never be reused.
-
-**Verify:**
-
-```sh
-npm view @pantheon-systems/pantheon-secrets dist-tags.latest      # shows <last-good>
-npm view @pantheon-systems/pantheon-secrets@<bad> deprecated      # shows your message
-```
-
-**Don't** run `npm unpublish`. It only works within 72 hours and breaks anyone who has already installed that version.
-
-**Who:** `@pantheon-systems/developer-experience`. Ask in `#ask-hosting` (not paged).
+- **When:** a published version breaks consumers.
+- **Recover:** move the npm `latest` dist-tag back to the last good version and deprecate the bad one, then publish a fix (never unpublish). Steps: [DEPLOYMENT.md#rollback](DEPLOYMENT.md#rollback).
+- **Verify:** `npm view @pantheon-systems/pantheon-secrets dist-tags.latest` shows the good version.
+- **Who:** `@pantheon-systems/developer-experience`, `#ask-hosting` (not paged).
